@@ -1,0 +1,214 @@
+{
+  "info": {
+    "_postman_id": "smart-koperasi-blue-edition",
+    "name": "Smart Koperasi — API & Atomic Checkout Demo",
+    "description": "Gunakan akun dan data produk yang sudah tersedia di database lokal. Atur baseUrl, email, password, productAId, productBId, dan amountPaid pada Collection Variables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "email",
+      "value": "kasir@koperasi.com"
+    },
+    {
+      "key": "password",
+      "value": "GANTI_DENGAN_PASSWORD_KASIR"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "productAId",
+      "value": "1"
+    },
+    {
+      "key": "productBId",
+      "value": "2"
+    },
+    {
+      "key": "amountPaid",
+      "value": "100000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/health"
+      }
+    },
+    {
+      "name": "Login Cashier",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login berhasil', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('token', body.token || body.data?.token || '');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        },
+        "url": "{{baseUrl}}/api/login"
+      }
+    },
+    {
+      "name": "Get Products",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/products"
+      }
+    },
+    {
+      "name": "Successful Multi-Item Checkout",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Checkout berhasil', () => pm.response.to.have.status(201));",
+              "pm.test('Response success true', () => pm.expect(pm.response.json().success).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"items\": [\n    {\"product_id\": {{productAId}}, \"quantity\": 1},\n    {\"product_id\": {{productBId}}, \"quantity\": 1}\n  ],\n  \"amount_paid\": \"{{amountPaid}}\",\n  \"payment_method\": \"cash\"\n}"
+        },
+        "url": "{{baseUrl}}/api/transactions"
+      }
+    },
+    {
+      "name": "Failed Checkout — Insufficient Stock (Rollback Demo)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Checkout ditolak karena validasi stok', () => pm.response.to.have.status(422));",
+              "pm.test('Tidak ada transaksi tersimpan dari checkout gagal', () => pm.expect(pm.response.json().success).to.eql(false));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"items\": [\n    {\"product_id\": {{productAId}}, \"quantity\": 2},\n    {\"product_id\": {{productBId}}, \"quantity\": 999999}\n  ],\n  \"amount_paid\": \"{{amountPaid}}\",\n  \"payment_method\": \"cash\"\n}"
+        },
+        "url": "{{baseUrl}}/api/transactions"
+      }
+    },
+    {
+      "name": "Get Transaction History",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/transactions"
+      }
+    },
+    {
+      "name": "Cashier Forbidden — Admin Stock Adjustment",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stock\": 10,\n  \"notes\": \"Uji pembatasan role\"\n}"
+        },
+        "url": "{{baseUrl}}/api/products/{{productAId}}/stock"
+      }
+    }
+  ]
+}
